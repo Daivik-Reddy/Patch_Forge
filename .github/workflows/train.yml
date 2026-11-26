@@ -1,0 +1,74 @@
+name: Train & Align Model (QLoRA + DPO)
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "dry_run (CPU check) or gpu_train (full QLoRA + DPO on GPU runner)"
+        required: true
+        default: "dry_run"
+        type: choice
+        options:
+          - dry_run
+          - gpu_train
+      min_pass_at_1:
+        description: "Minimum Sandbox Pass@1 required to pass release gate"
+        required: true
+        default: "0.6"
+        type: string
+
+jobs:
+  train-and-evaluate:
+    # Switch to `self-hosted` (with GPU) for full training; `ubuntu-latest` validates dry_run.
+    runs-on: ${{ inputs.mode == 'gpu_train' && 'self-hosted' || 'ubuntu-latest' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install GPU training stack (gpu_train only)
+        if: inputs.mode == 'gpu_train'
+        run: pip install -r requirements-train.txt
+
+      - name: Curate & deduplicate training data
+        run: python -m data.build_dataset
+
+      - name: Run QLoRA SFT
+        run: |
+          if [ "${{ inputs.mode }}" = "dry_run" ]; then
+            python -m training.train_sft --dry-run
+          else
+            python -m training.train_sft
+          fi
+
+      - name: Run DPO preference alignment
+        run: |
+          if [ "${{ inputs.mode }}" = "dry_run" ]; then
+            python -m training.train_dpo --dry-run
+          else
+            python -m training.train_dpo
+          fi
+
+      - name: Evaluate trained model against golden set
+        run: |
+          if [ "${{ inputs.mode }}" = "dry_run" ]; then
+            python -m evaluation.benchmark_suite --backend baseline
+          else
+            python -m evaluation.benchmark_suite \
+              --backend hf:checkpoints/dpo-aligned \
+              --min-pass-at-1 "${{ inputs.min_pass_at_1 }}" \
+              --fail-on-regression
+          fi
+          cat eval_report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload model evaluation report
+        uses: actions/upload-artifact@v4
+        with:
+          name: training-eval-report
+          path: |
+            eval_report.json
+            eval_report.md

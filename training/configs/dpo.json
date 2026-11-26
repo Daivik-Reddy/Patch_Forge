@@ -1,0 +1,13 @@
+{
+  "sft_model_dir": "checkpoints/sft-qlora",
+  "preference_dataset_path": "data/processed/dpo_train.jsonl",
+  "output_dir": "checkpoints/dpo-aligned",
+  "beta": 0.1,
+  "learning_rate": 0.00005,
+  "num_train_epochs": 1,
+  "per_device_train_batch_size": 1,
+  "gradient_accumulation_steps": 8,
+  "max_length": 1024,
+  "max_prompt_length": 512,
+  "seed": 42
+}

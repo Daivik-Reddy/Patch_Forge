@@ -1,0 +1,7 @@
+# Lightweight runtime & local verification (works on CPU)
+# Optional GPU training dependencies are in requirements-train.txt
+fastapi>=0.115.0
+uvicorn>=0.32.0
+pydantic>=2.9.0
+pytest>=8.3.0
+ruff>=0.7.0
