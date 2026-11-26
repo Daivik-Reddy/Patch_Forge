@@ -18,6 +18,7 @@ mlruns/
 *.pt
 
 # Eval outputs & temp files
+data/processed/
 eval_report.json
 eval_report.md
 .pytest_cache/
